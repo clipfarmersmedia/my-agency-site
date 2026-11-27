@@ -236,7 +236,7 @@ document.querySelectorAll('img[src="/logo.png"]').forEach((img) => {
   }
 })();
 
-/* ===== SCROLL-REACTIVE COLOR + LIVE VIEWS COUNTER ===== */
+/* ===== SCROLL-REACTIVE COLOR + LIVE YOUTUBE VIEWS COUNTER ===== */
 (function () {
   const root = document.documentElement;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -251,23 +251,37 @@ document.querySelectorAll('img[src="/logo.png"]').forEach((img) => {
   }, { passive: true });
   shade();
 
-  // Views counter. CHANGE THESE THREE to match your real numbers.
-  const BASE_VIEWS = 80000000;            // your real total on the date below
-  const BASE_DATE = Date.UTC(2026, 10, 27); // the date that total was accurate (year, month 0-11, day)
-  const PER_DAY = 100000;                 // views added per day (100,000 / 86,400 seconds = about 1.157 per second)
+  // Real view count from your YouTube channel, fetched through a Netlify function (no API key in the browser).
+  // The counter stays hidden until real data arrives, so it never shows a made-up number.
   const el = document.getElementById('views-counter');
   if (el) {
-    let last = '';
-    const tick = () => {
-      const days = Math.max(0, Date.now() - BASE_DATE) / 86400000;
-      const text = Math.floor(BASE_VIEWS + days * PER_DAY).toLocaleString('en-US');
-      if (text !== last) {
-        el.textContent = text;
-        if (last && !calm) { el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
-        last = text;
-      }
-    };
-    tick();
-    setInterval(tick, 1000);
+    const box = el.closest('.live');
+    const wrap = el.closest('.live-wrap');
+    let shown = 0;
+    const fmt = (n) => Math.round(n).toLocaleString('en-US');
+    function show(to) {
+      const from = shown;
+      shown = to;
+      if (!from || calm) { el.textContent = fmt(to); return; }
+      const t0 = performance.now();
+      (function step(t) {
+        const k = Math.min(1, (t - t0) / 1500);
+        el.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) requestAnimationFrame(step);
+      })(t0);
+    }
+    async function load() {
+      try {
+        const res = await fetch('/.netlify/functions/views', { cache: 'no-store' });
+        if (!res.ok) throw new Error('bad response');
+        const data = await res.json();
+        if (!Number.isFinite(data.views)) throw new Error('bad data');
+        if (wrap) wrap.hidden = false;
+        if (box) box.hidden = false;
+        show(data.views);
+      } catch (e) { /* keep hidden until the function is set up */ }
+    }
+    load();
+    setInterval(load, 60000);
   }
 })();
