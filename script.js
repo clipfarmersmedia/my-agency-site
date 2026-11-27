@@ -235,3 +235,39 @@ document.querySelectorAll('img[src="/logo.png"]').forEach((img) => {
     counters.forEach((c) => co.observe(c));
   }
 })();
+
+/* ===== SCROLL-REACTIVE COLOR + LIVE VIEWS COUNTER ===== */
+(function () {
+  const root = document.documentElement;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let queued = false;
+  function shade() {
+    if (calm) return;
+    const max = root.scrollHeight - window.innerHeight;
+    root.style.setProperty('--sp', max > 0 ? Math.min(1, window.scrollY / max).toFixed(4) : 0);
+  }
+  window.addEventListener('scroll', () => {
+    if (!queued) { queued = true; requestAnimationFrame(() => { shade(); queued = false; }); }
+  }, { passive: true });
+  shade();
+
+  // Views counter. CHANGE THESE THREE to match your real numbers.
+  const BASE_VIEWS = 80000000;            // your real total on the date below
+  const BASE_DATE = Date.UTC(2026, 10, 27); // the date that total was accurate (year, month 0-11, day)
+  const PER_DAY = 100000;                 // views added per day (100,000 / 86,400 seconds = about 1.157 per second)
+  const el = document.getElementById('views-counter');
+  if (el) {
+    let last = '';
+    const tick = () => {
+      const days = Math.max(0, Date.now() - BASE_DATE) / 86400000;
+      const text = Math.floor(BASE_VIEWS + days * PER_DAY).toLocaleString('en-US');
+      if (text !== last) {
+        el.textContent = text;
+        if (last && !calm) { el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
+        last = text;
+      }
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+})();
